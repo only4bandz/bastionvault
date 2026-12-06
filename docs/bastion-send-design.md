@@ -219,12 +219,13 @@ Does **not** learn: content, CEK, private keys, or the cryptographic sender
 minimal logged upload metadata. State this plainly in the UI.
 
 ## 10. Libraries + mandatory validation
-- `x25519-dalek` v2.x: `EphemeralSecret` per message, `StaticSecret` for the
-  vault identity (both clamp internally). **Mandatory both sides:** reject a
+- `x25519-dalek` v3.x: a fresh single-use secret per message (a `StaticSecret`
+  seeded from core's CSPRNG and dropped right after the exchange),
+  `StaticSecret` for the vault identity (both clamp internally). **Mandatory both sides:** reject a
   non-contributory / all-zero shared secret (`was_contributory()` /
   `shared == [0;32]`) — `recip_pub` (untrusted directory) or `eph_pub`
   (untrusted blob) could be a low-order point yielding a server-known zero shared.
-- `ed25519-dalek` v2.x: **`verify_strict`** only (rejects small-order A,
+- `ed25519-dalek` v3.x: **`verify_strict`** only (rejects small-order A,
   non-canonical S → no malleability/cofactor surprises); validate `sig_pub`
   through the verifying-key constructor.
 - Pin versions; `zeroize` secrets; route randomness through core's CSPRNG path;
