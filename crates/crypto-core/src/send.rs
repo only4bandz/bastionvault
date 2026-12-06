@@ -28,7 +28,7 @@ use hkdf::Hkdf;
 use rand_core::{OsRng, RngCore};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256, Sha512};
-use x25519_dalek::{EphemeralSecret, PublicKey as XPublicKey, StaticSecret};
+use x25519_dalek::{PublicKey as XPublicKey, StaticSecret};
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::aead::{self, EncryptedBlob};
@@ -219,12 +219,24 @@ impl PublicIdentity {
     }
 }
 
+/// 32 bytes from the system CSPRNG, wiped on drop.
+///
+/// The dalek 3.x generators take a `rand_core` 0.10 RNG, while this crate
+/// draws all of its entropy through `rand_core` 0.6 `OsRng` (the version the
+/// AEAD stack uses, and the one wired to browser entropy in the WASM build).
+/// Seeding keys from raw bytes keeps a single entropy source for the crate.
+fn random_seed() -> Zeroizing<[u8; 32]> {
+    let mut seed = Zeroizing::new([0u8; 32]);
+    OsRng.fill_bytes(seed.as_mut());
+    seed
+}
+
 impl IdentityKeys {
     /// Generate a fresh identity (system CSPRNG).
     pub fn generate(key_version: u32) -> Self {
         Self {
-            x_priv: StaticSecret::random_from_rng(OsRng),
-            sig: SigningKey::generate(&mut OsRng),
+            x_priv: StaticSecret::from(*random_seed()),
+            sig: SigningKey::from_bytes(&random_seed()),
             key_version,
         }
     }
@@ -504,7 +516,7 @@ fn seal_with_claim(
     OsRng.fill_bytes(&mut message_id);
 
     let cek = SecretKey::generate();
-    let eph_secret = EphemeralSecret::random_from_rng(OsRng);
+    let eph_secret = StaticSecret::from(*random_seed());
     let eph_pub = XPublicKey::from(&eph_secret).to_bytes();
 
     // Decide passphrase params up front so they can be bound into BOTH AADs.
@@ -561,6 +573,7 @@ fn seal_with_claim(
 
     // ── wrap CEK to recipient, passphrase folded into the KDF ──
     let shared = eph_secret.diffie_hellman(&XPublicKey::from(recipient.enc_pub));
+    drop(eph_secret); // single use: wiped as soon as the shared secret exists
     if !shared.was_contributory() {
         return Err(CryptoError::Malformed); // low-order recipient key → server-known zero shared
     }
