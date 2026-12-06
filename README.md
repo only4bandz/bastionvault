@@ -36,6 +36,11 @@ read it, learn from it, run it, fork it, or build on it.
 > [signed release gate](docs/independent-audit-release-gate.md) are ready for an
 > external auditor; they do not constitute an audit result.
 
+> **Dependency status:** as of 2026-12-06, `cargo audit` on the Rust workspace
+> and `npm audit` on the app report no known advisories, and there are no open
+> Dependabot alerts. Since the project is not actively maintained, this will
+> drift: check the `security-audit` badge above for the current state.
+
 ## Security model
 
 ```mermaid
